@@ -1,0 +1,22 @@
+{
+  "name": "kubectl-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server for read-only kubectl access with secrets blocked",
+  "main": "index.js",
+  "bin": {
+    "kubectl-mcp": "./index.js"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": ["mcp", "kubectl", "kubernetes", "read-only"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  }
+}
+

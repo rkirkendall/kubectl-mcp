@@ -1,0 +1,11 @@
+{
+  "kubectlPath": "kubectl",
+  "logLevel": "info",
+  "port": 3005,
+  "host": "0.0.0.0",
+  "additionalResources": [
+    "customresource.example.com"
+  ],
+  "additionalFlags": []
+}
+

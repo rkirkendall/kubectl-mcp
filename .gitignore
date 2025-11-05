@@ -1,0 +1,5 @@
+node_modules/
+*.log
+kubectl-mcp.json
+.DS_Store
+
