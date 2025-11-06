@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
 
 import { normalizeArgs, validateCommand } from './validator.js';
 import { executeKubectl, checkKubectlAvailable } from './executor.js';
@@ -60,17 +61,8 @@ mcpServer.tool(
   'kubectl',
   'Execute read-only kubectl commands. Secrets access is blocked. Supported verbs: get, describe, logs, top, api-resources, api-versions, cluster-info, version, config view.',
   {
-    command: {
-      type: 'string',
-      description: 'The kubectl command to execute (e.g., "get pods -n default")',
-      optional: true,
-    },
-    args: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'Alternative: provide command as array of arguments (e.g., ["get", "pods", "-n", "default"])',
-      optional: true,
-    },
+    command: z.string().describe('The kubectl command to execute (e.g., "get pods -n default")').optional(),
+    args: z.array(z.string()).describe('Alternative: provide command as array of arguments (e.g., ["get", "pods", "-n", "default"])').optional(),
   },
   async (params) => {
     try {
@@ -175,7 +167,7 @@ mcpServer.tool(
 mcpServer.tool(
   'kubectl_status',
   'Get status information about the kubectl proxy server, including the last command result.',
-  {},
+  {}, // No parameters required
   async () => {
     return {
       content: [
