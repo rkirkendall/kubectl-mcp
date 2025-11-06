@@ -72,74 +72,99 @@ mcpServer.tool(
       optional: true,
     },
   },
-  async ({ command, args }) => {
-    if (isShuttingDown) {
-      throw new Error('Server is shutting down, not accepting new commands');
-    }
-    
-    // Get command input
-    let commandInput;
-    if (command) {
-      commandInput = command;
-    } else if (args) {
-      commandInput = args;
-    } else {
-      throw new Error('Either "command" or "args" must be provided');
-    }
-    
-    // Normalize arguments
-    log('debug', 'Raw command input:', commandInput);
-    const normalizedArgs = normalizeArgs(commandInput);
-    log('debug', 'Normalized args:', normalizedArgs);
-    
-    // Validate command
-    const validation = validateCommand(normalizedArgs);
-    if (!validation.valid) {
-      log('warn', 'Command validation failed:', validation.error);
+  async (params) => {
+    try {
+      log('info', 'kubectl tool called with params:', JSON.stringify(params));
+      
+      if (isShuttingDown) {
+        throw new Error('Server is shutting down, not accepting new commands');
+      }
+      
+      // Get command input
+      let commandInput;
+      if (params.command) {
+        commandInput = params.command;
+        log('debug', 'Using command parameter:', commandInput);
+      } else if (params.args) {
+        commandInput = params.args;
+        log('debug', 'Using args parameter:', commandInput);
+      } else {
+        log('error', 'No command or args provided. Params received:', JSON.stringify(params));
+        throw new Error('Either "command" or "args" must be provided');
+      }
+      
+      // Normalize arguments
+      log('debug', 'Raw command input:', commandInput);
+      const normalizedArgs = normalizeArgs(commandInput);
+      log('debug', 'Normalized args:', normalizedArgs);
+      
+      // Validate command
+      const validation = validateCommand(normalizedArgs);
+      if (!validation.valid) {
+        log('warn', 'Command validation failed:', validation.error);
+        const errorResponse = {
+          content: [
+            {
+              type: 'text',
+              text: `Command rejected: ${validation.error}`,
+            },
+          ],
+          isError: true,
+        };
+        log('info', 'Returning validation error response');
+        return errorResponse;
+      }
+      
+      log('info', 'Executing kubectl command:', normalizedArgs.join(' '));
+      
+      // Track running command
+      const commandId = Date.now();
+      runningCommands.add(commandId);
+      
+      try {
+        // Execute command
+        const result = await executeKubectl(normalizedArgs, launchDir, config.kubectlPath);
+        
+        // Store last result
+        lastCommandResult = {
+          command: normalizedArgs.join(' '),
+          timestamp: new Date().toISOString(),
+          exitCode: result.exitCode,
+          success: result.exitCode === 0,
+        };
+        
+        log('info', 'Command completed with exit code:', result.exitCode);
+        
+        // Return result
+        const output = result.stdout || result.stderr;
+        log('debug', 'Command output length:', output ? output.length : 0);
+        
+        const response = {
+          content: [
+            {
+              type: 'text',
+              text: output || '(no output)',
+            },
+          ],
+          isError: result.exitCode !== 0,
+        };
+        
+        log('info', 'Returning response with isError:', response.isError);
+        return response;
+      } finally {
+        runningCommands.delete(commandId);
+      }
+    } catch (error) {
+      log('error', 'Unhandled error in kubectl tool:', error.message, error.stack);
       return {
         content: [
           {
             type: 'text',
-            text: `Command rejected: ${validation.error}`,
+            text: `Error: ${error.message}`,
           },
         ],
         isError: true,
       };
-    }
-    
-    log('info', 'Executing kubectl command:', normalizedArgs.join(' '));
-    
-    // Track running command
-    const commandId = Date.now();
-    runningCommands.add(commandId);
-    
-    try {
-      // Execute command
-      const result = await executeKubectl(normalizedArgs, launchDir, config.kubectlPath);
-      
-      // Store last result
-      lastCommandResult = {
-        command: normalizedArgs.join(' '),
-        timestamp: new Date().toISOString(),
-        exitCode: result.exitCode,
-        success: result.exitCode === 0,
-      };
-      
-      log('info', 'Command completed with exit code:', result.exitCode);
-      
-      // Return result
-      const output = result.stdout || result.stderr;
-      return {
-        content: [
-          {
-            type: 'text',
-            text: output || '(no output)',
-          },
-        ],
-        isError: result.exitCode !== 0,
-      };
-    } finally {
-      runningCommands.delete(commandId);
     }
   }
 );
